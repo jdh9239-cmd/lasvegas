@@ -8,11 +8,11 @@
 <meta name="apple-mobile-web-app-title" content="블로커스">
 <title>블로커스</title>
 <style>
-/* VOICE: 친구끼리 하는 보드게임. 조용한 테이블, 주인공은 4색 블록
-   IDEA: 실물 블로커스 — 회색 플라스틱 판 + 반투명 원색 조각
+/* VOICE: 친구끼리 하는 보드게임. 조용한 테이블, 주인공은 색 블록
+   IDEA: 실물 블로커스 — 회색 플라스틱 판 + 원색 조각
    PICTURE: 20x20 판이 화면 왼쪽을 꽉 채움
-   COLOUR and TYPE: 어두운 테이블 위 밝은 회색 판, 블록 4원색만 색을 가짐
-   LAYOUT: 아이패드 가로. 왼쪽 판, 오른쪽 내 조각함 + 큰 버튼. 스크롤 없음 */
+   COLOUR and TYPE: 어두운 테이블 위 밝은 회색 판, 색은 블록만 가짐
+   LAYOUT: 아이패드 가로. 왼쪽 판, 오른쪽 조각함 + 큰 버튼. 스크롤 없음 */
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#eef1f5;overflow:hidden;
@@ -23,54 +23,67 @@ body{font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
 #boardWrap{position:relative;flex:none;border-radius:14px;padding:10px;
   background:linear-gradient(145deg,#d9dde3,#b9bfc8);box-shadow:0 18px 40px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.7)}
 canvas{display:block;touch-action:none}
-#panel{flex:1;align-self:stretch;display:flex;flex-direction:column;gap:12px;min-width:0}
-#turn{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,.06)}
+#panel{flex:1;align-self:stretch;position:relative;min-width:0}
+#pin{position:absolute;left:50%;top:50%;display:flex;flex-direction:column;gap:12px;transition:transform .35s ease}
+#pin.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto auto 1fr;
+  grid-template-areas:"turn tray" "score tray" "ctrl tray"}
+#pin.side #turn{grid-area:turn}#pin.side #score{grid-area:score}#pin.side #tray{grid-area:tray}#pin.side #ctrl{grid-area:ctrl;align-self:end}
+#turn{display:flex;align-items:center;gap:14px;padding:10px 12px 10px 16px;border-radius:16px;background:rgba(255,255,255,.06)}
 #turnSw{width:44px;height:44px;border-radius:10px;flex:none;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.35)}
-#turnTx b{display:block;font-size:24px;line-height:1.15}
+#turnTx{flex:1;min-width:0}
+#turnTx b{display:block;font-size:24px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #turnTx span{font-size:15px;opacity:.7}
-#score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.chip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:2px solid transparent;font-size:13px;line-height:1.3}
+#undo{height:48px;padding:0 14px;font-size:16px;flex:none}
+#score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.chip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 9px;border-radius:12px;background:rgba(255,255,255,.05);border:2px solid transparent;font-size:13px;line-height:1.25}
 .chip.on{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.1)}
-.chip .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.chip .n{font-size:20px;font-weight:700;display:block}
-.chip.out{opacity:.45}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;flex:none}
+.chip .n{font-size:18px;font-weight:700;display:block}
+.chip.out{opacity:.4}
 #tray{flex:1;min-height:0;overflow:hidden;display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;padding:10px;border-radius:16px;background:rgba(0,0,0,.22)}
 .pc{padding:7px;border-radius:10px;background:rgba(255,255,255,.05);border:2px solid transparent;display:flex;align-items:center;justify-content:center}
 .pc.sel{border-color:#fff;background:rgba(255,255,255,.16)}
 #ctrl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-button{font:inherit;font-size:20px;font-weight:700;color:#eef1f5;height:68px;border-radius:16px;border:0;
+button{font:inherit;font-size:20px;font-weight:700;color:#eef1f5;height:64px;border-radius:16px;border:0;
   background:rgba(255,255,255,.1);box-shadow:inset 0 -3px 0 rgba(0,0,0,.3)}
 button:active{transform:translateY(1px)}
 button:disabled{opacity:.3}
 #ok{background:#2fae5b}
 #ok:disabled{background:rgba(255,255,255,.1)}
-#toast{position:absolute;left:50%;top:18px;transform:translateX(-50%);padding:12px 20px;border-radius:999px;
+#toast{position:absolute;left:50%;top:50%;padding:12px 20px;border-radius:999px;transform:translate(-50%,-50%);
   background:rgba(15,17,21,.88);font-size:18px;font-weight:600;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s}
 #toast.show{opacity:1}
-.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,12,15,.9);z-index:5}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,12,15,.92);z-index:5}
 .ov[hidden]{display:none}
-.card{width:min(560px,92vw);padding:28px;border-radius:22px;background:#23272f;box-shadow:0 20px 60px rgba(0,0,0,.6)}
-.card h1{font-size:34px;margin-bottom:6px}
-.card p{opacity:.7;margin-bottom:18px;font-size:16px}
-.row{display:flex;gap:10px;margin-bottom:14px}
-.row button{flex:1}
-.row button.on{background:#eef1f5;color:#1a1d23}
-.names{display:grid;gap:10px;margin-bottom:14px}
-.names label{display:flex;align-items:center;gap:10px;font-size:16px}
-.names input{flex:1;font:inherit;font-size:18px;height:52px;padding:0 14px;border-radius:12px;border:2px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:#eef1f5}
-.names .sw{width:22px;height:22px;border-radius:5px;flex:none}
-.big{width:100%;background:#2fae5b}
+.card{width:min(760px,94vw);max-height:94vh;padding:24px 28px;border-radius:22px;background:#23272f;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.card h1{font-size:32px;margin-bottom:4px}
+.card p{opacity:.7;font-size:15px}
+.lbl{font-size:15px;opacity:.75;margin:14px 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1;height:52px;font-size:18px;min-width:56px}
+button.on{background:#eef1f5;color:#1a1d23}
+.names{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.names label{min-width:0;display:flex;align-items:center;gap:8px}
+.names input{flex:1;min-width:0;font:inherit;font-size:17px;height:48px;padding:0 12px;border-radius:12px;border:2px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:#eef1f5}
+.names .sw{width:16px;height:16px;margin:0}
+.seat{height:48px;font-size:15px;padding:0 10px;flex:none;min-width:64px}
+.note{font-size:14px;opacity:.6;margin-top:8px}
+.big{width:100%;background:#2fae5b;margin-top:18px}
 .res{display:grid;gap:8px;margin:14px 0 20px}
 .res div{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,.06);font-size:19px}
 .res div.win{background:rgba(255,214,90,.18);border:2px solid #f4c430}
 .res small{opacity:.65;font-size:14px;margin-left:8px}
+#spCard{width:auto;display:flex;gap:22px;align-items:center}
+#spSide{width:240px;display:flex;flex-direction:column;gap:8px}
+#spSide button{height:52px;font-size:17px;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:0 14px}
+#spSide button.on{background:rgba(255,255,255,.22);color:#fff;outline:2px solid #fff}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="boardWrap"><canvas id="cv"></canvas><div id="toast"></div></div>
-  <div id="panel">
-    <div id="turn"><div id="turnSw"></div><div id="turnTx"><b></b><span></span></div></div>
+  <div id="panel"><div id="pin">
+    <div id="turn"><div id="turnSw"></div><div id="turnTx"><b></b><span></span></div><button id="undo">↶ 되돌리기</button></div>
     <div id="score"></div>
     <div id="tray"></div>
     <div id="ctrl">
@@ -79,22 +92,44 @@ button:disabled{opacity:.3}
       <button id="cancel">취소</button>
       <button id="ok">놓기</button>
     </div>
-  </div>
+  </div></div>
 </div>
 
 <div class="ov" id="setup">
   <div class="card">
     <h1>블로커스</h1>
-    <p>몇 명이 하나요?</p>
-    <div class="row" id="cnt"><button data-n="2">2명</button><button data-n="3">3명</button><button data-n="4">4명</button></div>
+    <p>판은 20×20 고정입니다. 색이 많을수록 판이 빡빡해집니다.</p>
+    <div class="lbl">색 수</div>
+    <div class="row" id="cols"></div>
+    <div class="lbl">사람 수</div>
+    <div class="row" id="cnt"></div>
+    <div class="lbl">이름<span id="seatHint"></span></div>
     <div class="names" id="names"></div>
-    <div class="row"><button id="adv">고급 점수: 끔</button></div>
-    <button class="big" id="start">시작</button>
+    <div class="note" id="shareNote"></div>
+    <div class="lbl">설정</div>
+    <div class="row">
+      <button id="adv">고급 점수: 끔</button>
+      <button id="tbl">테이블 모드: 끔</button>
+      <button id="spBtn">시작 위치: 기본</button>
+    </div>
+    <div class="row"><button class="big" id="start">시작</button><button class="big" id="resume" hidden style="background:#2f7de1">이어 하기</button></div>
+  </div>
+</div>
+
+<div class="ov" id="spOv" hidden>
+  <div class="card" id="spCard">
+    <canvas id="spCv"></canvas>
+    <div id="spSide">
+      <p style="opacity:.8;margin-bottom:6px">색을 고르고 판에서 시작 칸을 누르세요</p>
+      <div id="spList" style="display:flex;flex-direction:column;gap:8px"></div>
+      <button id="spReset" style="justify-content:center">기본 위치로</button>
+      <button id="spDone" style="justify-content:center;background:#2fae5b">완료</button>
+    </div>
   </div>
 </div>
 
 <div class="ov" id="end" hidden>
-  <div class="card">
+  <div class="card" style="width:min(560px,92vw)">
     <h1 id="endT">게임 끝</h1>
     <p id="endS"></p>
     <div class="res" id="res"></div>
@@ -105,13 +140,16 @@ button:disabled{opacity:.3}
 <script>
 {
 const N = 20;
-const COLORS = [
-  {name:'파랑', fill:'#2f7de1', corner:[0,0]},
-  {name:'노랑', fill:'#f2c12e', corner:[0,N-1]},
-  {name:'빨강', fill:'#e5483d', corner:[N-1,N-1]},
-  {name:'초록', fill:'#2fae5b', corner:[N-1,0]},
+const ALL = [
+  {name:'파랑', fill:'#2f7de1'}, {name:'노랑', fill:'#f2c12e'}, {name:'빨강', fill:'#e5483d'}, {name:'초록', fill:'#2fae5b'},
+  {name:'보라', fill:'#8b5cf6'}, {name:'주황', fill:'#f5871f'}, {name:'분홍', fill:'#e74f9a'}, {name:'갈색', fill:'#8d5a3b'},
 ];
-// 21조각: 1칸 1, 2칸 1, 3칸 2, 4칸 5, 5칸 12
+// 판 둘레 8자리(시계방향): 귀퉁이 + 변 가운데
+const SLOTS = [[0,0],[0,9],[0,N-1],[9,N-1],[N-1,N-1],[N-1,10],[N-1,0],[10,0]];
+function defaultStarts(C){ return Array.from({length:C},(_,i)=>SLOTS[Math.round(i*8/C)%8].slice()); }
+const SEATS = [{k:'아래',a:0},{k:'오른쪽',a:-90},{k:'위',a:180},{k:'왼쪽',a:90}];
+
+// 21조각: 1칸 1, 2칸 1, 3칸 2, 4칸 5, 5칸 12 (합 89칸)
 const PIECES = [
   [[0,0]],
   [[0,0],[0,1]],
@@ -121,7 +159,6 @@ const PIECES = [
   [[0,0],[0,1],[1,0],[1,1],[2,0]], [[0,0],[0,1],[0,2],[1,1],[2,1]], [[0,0],[0,2],[1,0],[1,1],[1,2]], [[0,0],[1,0],[2,0],[2,1],[2,2]],
   [[0,0],[1,0],[1,1],[2,1],[2,2]], [[0,1],[1,0],[1,1],[1,2],[2,1]], [[0,1],[1,0],[1,1],[2,1],[3,1]], [[0,0],[0,1],[1,1],[2,1],[2,2]],
 ];
-
 function norm(cells){
   const mr=Math.min(...cells.map(p=>p[0])), mc=Math.min(...cells.map(p=>p[1]));
   return cells.map(([r,c])=>[r-mr,c-mc]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
@@ -132,7 +169,6 @@ function shape(pid, rot, flip){
   return norm(s);
 }
 function dims(s){ return [Math.max(...s.map(p=>p[0]))+1, Math.max(...s.map(p=>p[1]))+1]; }
-// 조각마다 서로 다른 모양(돌리기·뒤집기)만 미리 계산
 const ORIENTS = PIECES.map((_,pid)=>{
   const seen=new Set(), out=[];
   for(const f of [false,true]) for(let r=0;r<4;r++){
@@ -142,43 +178,42 @@ const ORIENTS = PIECES.map((_,pid)=>{
   return out;
 });
 
-// ---------- 상태 ----------
-let nPlayers=4, names=['','','',''], adv=false;
-let board, remaining, placed, lastPid, passed, cur, sharedNext, ghost, sel, over;
+// ---------- 설정과 상태 ----------
+let cfg = {C:4, P:4, names:Array(8).fill(''), seats:Array(8).fill(0), adv:false, table:false, starts:null};
+let board, remaining, placed, lastPid, passed, cur, sharedNext, ghost, sel, over, hist;
+const starts = ()=> cfg.starts || defaultStarts(cfg.C);
+const per = ()=> Math.floor(cfg.C/cfg.P);
 
-function owner(ci){
-  if(nPlayers===4) return ci;
-  if(nPlayers===2) return ci%2;
-  return ci<3 ? ci : -1; // 3명: 초록은 공용
-}
-function pname(p){ return names[p] || ((p+1)+'번'); }
-function whoPlays(ci){ const o=owner(ci); return o>=0 ? o : sharedNext%3; }
+// 색 → 주인. 사람마다 같은 수의 색을 돌아가며 받고, 남는 색은 공용(-1)
+function owner(ci){ return ci < cfg.P*per() ? ci%cfg.P : -1; }
+function pname(p){ return cfg.names[p] || ((p+1)+'번'); }
+function whoPlays(ci){ const o=owner(ci); return o>=0 ? o : sharedNext%cfg.P; }
 function remSquares(ci){ let s=0; for(const pid of remaining[ci]) s+=PIECES[pid].length; return s; }
 
 function newGame(){
   board = new Int8Array(N*N).fill(-1);
-  remaining = COLORS.map(()=>new Set(PIECES.map((_,i)=>i)));
-  placed = [0,0,0,0]; lastPid=[-1,-1,-1,-1]; passed=[false,false,false,false];
-  sharedNext=0; ghost=null; sel=-1; over=false;
-  cur = 3; nextTurn();
+  remaining = Array.from({length:cfg.C},()=>new Set(PIECES.map((_,i)=>i)));
+  placed = Array(cfg.C).fill(0); lastPid=Array(cfg.C).fill(-1); passed=Array(cfg.C).fill(false);
+  sharedNext=0; ghost=null; sel=-1; over=false; hist=[];
+  cur = cfg.C-1; nextTurn();
 }
 
 // ---------- 규칙 ----------
 const at=(r,c)=> (r<0||c<0||r>=N||c>=N) ? -2 : board[r*N+c];
 function legal(ci, s, r0, c0){
-  const first = placed[ci]===0;
+  const first = placed[ci]===0, [sr,sc]=starts()[ci];
   let ok=false;
   for(const [dr,dc] of s){
     const r=r0+dr, c=c0+dc;
     if(at(r,c)!==-1) return false;                       // 판 밖이거나 이미 찬 칸
     if(at(r-1,c)===ci||at(r+1,c)===ci||at(r,c-1)===ci||at(r,c+1)===ci) return false; // 내 조각과 변이 닿음
-    if(first){ if(r===COLORS[ci].corner[0]&&c===COLORS[ci].corner[1]) ok=true; }
+    if(first){ if(r===sr&&c===sc) ok=true; }              // 첫 조각은 시작 칸을 덮어야 함
     else if(at(r-1,c-1)===ci||at(r-1,c+1)===ci||at(r+1,c-1)===ci||at(r+1,c+1)===ci) ok=true; // 꼭짓점이 닿음
   }
   return ok;
 }
 function anchors(ci){
-  if(placed[ci]===0){ const [r,c]=COLORS[ci].corner; return at(r,c)===-1?[[r,c]]:[]; }
+  if(placed[ci]===0){ const [r,c]=starts()[ci]; return at(r,c)===-1?[[r,c]]:[]; }
   const out=[];
   for(let r=0;r<N;r++) for(let c=0;c<N;c++){
     if(at(r,c)!==-1) continue;
@@ -187,39 +222,59 @@ function anchors(ci){
   }
   return out;
 }
-function findMove(ci, pids, orients){
+function findMove(ci, pids){
   const an=anchors(ci);
-  for(const pid of pids) for(const o of (orients||ORIENTS[pid])) for(const [ar,ac] of an) for(const [dr,dc] of o.s){
+  for(const pid of pids) for(const o of ORIENTS[pid]) for(const [ar,ac] of an) for(const [dr,dc] of o.s){
     if(legal(ci,o.s,ar-dr,ac-dc)) return {pid,rot:o.rot,flip:o.flip,r:ar-dr,c:ac-dc};
   }
   return null;
 }
 
 // ---------- 차례 ----------
+function snapshot(){
+  return {board:board.slice(), remaining:remaining.map(s=>[...s]), placed:placed.slice(), lastPid:lastPid.slice(),
+          passed:passed.slice(), cur, sharedNext};
+}
+function restore(s){
+  board=Int8Array.from(s.board); remaining=s.remaining.map(a=>new Set(a)); placed=s.placed.slice();
+  lastPid=s.lastPid.slice(); passed=s.passed.slice(); cur=s.cur; sharedNext=s.sharedNext;
+}
 function nextTurn(){
   const passMsgs=[];
-  for(let i=0;i<4;i++){
+  for(let i=0;i<cfg.C;i++){
     if(passed.every(Boolean)) break;
-    cur=(cur+1)%4;
+    cur=(cur+1)%cfg.C;
     if(passed[cur]) continue;
     if(findMove(cur,[...remaining[cur]])) break;
     passed[cur]=true;
-    passMsgs.push(COLORS[cur].name);
+    passMsgs.push(ALL[cur].name);
     if(owner(cur)<0) sharedNext++;
   }
   ghost=null; sel=-1;
   if(passMsgs.length){ toast(passMsgs.join(', ')+' — 놓을 곳 없음, 패스'); snd('pass'); }
   if(passed.every(Boolean)) return finish();
-  render();
+  save(); render();
 }
 function place(){
   if(!ghost||!ghost.ok) return;
+  hist.push(snapshot());
   for(const [dr,dc] of ghost.s) board[(ghost.r+dr)*N+ghost.c+dc]=cur;
   remaining[cur].delete(ghost.pid); placed[cur]++; lastPid[cur]=ghost.pid;
   if(owner(cur)<0) sharedNext++;
   snd('place');
   nextTurn();
 }
+function undo(){
+  if(!hist.length) return;
+  restore(hist.pop()); over=false; ghost=null; sel=-1;
+  $('end').hidden=true; snd('tick'); toast('한 수 되돌림'); save(); render();
+}
+
+// ---------- 저장 (같은 기기에서만, 새로고침 대비) ----------
+const KEY='blokus-save-v1';
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify({cfg, s:snapshot(), hist:hist.slice(-30)})); }catch(e){} }
+function clearSave(){ try{ localStorage.removeItem(KEY); }catch(e){} }
+function loadSave(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
 
 // ---------- 조각 잡기 ----------
 function setGhost(pid, rot, flip, r, c){
@@ -232,7 +287,7 @@ function pick(pid){
   sel=pid; snd('tick');
   const m=findMove(cur,[pid]);
   if(m) setGhost(pid,m.rot,m.flip,m.r,m.c);
-  else { const [cr,cc]=COLORS[cur].corner; setGhost(pid,0,false,cr,cc); }
+  else { const [sr,sc]=starts()[cur]; setGhost(pid,0,false,sr,sc); }
   render();
 }
 function turnGhost(dRot, doFlip){
@@ -248,45 +303,57 @@ function turnGhost(dRot, doFlip){
 const $=id=>document.getElementById(id);
 const cv=$('cv'), ctx=cv.getContext('2d');
 let cell=30;
+function sizeCanvas(c, px){
+  const dpr=window.devicePixelRatio||1;
+  c.style.width=c.style.height=px+'px'; c.width=c.height=Math.round(px*dpr);
+  const x=c.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0); return x;
+}
 function layout(){
   const W=innerWidth, H=innerHeight;
   const avail=Math.min(H-32-20, W-32-18-330-20);
   cell=Math.max(12,Math.floor(avail/N));
-  const px=cell*N, dpr=window.devicePixelRatio||1;
-  cv.style.width=cv.style.height=px+'px';
-  cv.width=cv.height=Math.round(px*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  if(board){ draw(); fitTray(); }
+  sizeCanvas(cv, cell*N);
+  if(board){ placePanel(); draw(); fitTray(); }
+}
+// 테이블 모드: 차례인 사람이 앉은 쪽으로 오른쪽 패널을 돌린다 (판은 그대로)
+function placePanel(){
+  const p=$('panel'), pin=$('pin'), W=p.clientWidth, H=p.clientHeight;
+  const a = (cfg.table && board && !over) ? SEATS[cfg.seats[whoPlays(cur)]].a : 0;
+  const side = a===90||a===-90;
+  pin.style.width=(side?H:W)+'px'; pin.style.height=(side?W:H)+'px';
+  pin.classList.toggle('side',side);
+  pin.style.transform=`translate(-50%,-50%) rotate(${a}deg)`;
+  $('toast').style.transform=`translate(-50%,-50%) rotate(${a}deg)`;
 }
 function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h); }
-function block(r,c,fill,alpha){
-  const x=c*cell+1, y=r*cell+1, s=cell-2;
-  ctx.globalAlpha=alpha;
-  ctx.fillStyle=fill; rr(x,y,s,s,cell*.14); ctx.fill();
-  ctx.fillStyle='rgba(255,255,255,.28)'; rr(x+2,y+2,s-4,s*.28,cell*.1); ctx.fill();
-  ctx.strokeStyle='rgba(0,0,0,.28)'; ctx.lineWidth=1; rr(x+.5,y+.5,s-1,s-1,cell*.14); ctx.stroke();
-  ctx.globalAlpha=1;
+function block(g,r,c,cs,fill,alpha){
+  const x=c*cs+1, y=r*cs+1, s=cs-2;
+  g.globalAlpha=alpha;
+  g.fillStyle=fill; g.beginPath(); g.roundRect?g.roundRect(x,y,s,s,cs*.14):g.rect(x,y,s,s); g.fill();
+  g.fillStyle='rgba(255,255,255,.28)'; g.beginPath(); g.roundRect?g.roundRect(x+2,y+2,s-4,s*.28,cs*.1):g.rect(x+2,y+2,s-4,s*.28); g.fill();
+  g.strokeStyle='rgba(0,0,0,.28)'; g.lineWidth=1; g.beginPath(); g.roundRect?g.roundRect(x+.5,y+.5,s-1,s-1,cs*.14):g.rect(x+.5,y+.5,s-1,s-1); g.stroke();
+  g.globalAlpha=1;
+}
+function grid(g,cs){
+  for(let r=0;r<N;r++) for(let c=0;c<N;c++){
+    g.fillStyle=(r+c)%2?'#e3e6eb':'#e8ebef'; g.fillRect(c*cs,r*cs,cs,cs);
+    g.strokeStyle='rgba(120,128,140,.35)'; g.lineWidth=1; g.strokeRect(c*cs+.5,r*cs+.5,cs-1,cs-1);
+  }
 }
 function draw(){
-  const px=cell*N;
-  ctx.clearRect(0,0,px,px);
-  for(let r=0;r<N;r++) for(let c=0;c<N;c++){
-    ctx.fillStyle=(r+c)%2?'#e3e6eb':'#e8ebef';
-    ctx.fillRect(c*cell,r*cell,cell,cell);
-    ctx.strokeStyle='rgba(120,128,140,.35)'; ctx.lineWidth=1;
-    ctx.strokeRect(c*cell+.5,r*cell+.5,cell-1,cell-1);
-  }
-  COLORS.forEach((k,ci)=>{ if(placed[ci]===0){ const [r,c]=k.corner;
-    ctx.strokeStyle=k.fill; ctx.lineWidth=3; ctx.strokeRect(c*cell+3,r*cell+3,cell-6,cell-6);} });
-  for(let i=0;i<N*N;i++) if(board[i]>=0) block(Math.floor(i/N),i%N,COLORS[board[i]].fill,1);
+  ctx.clearRect(0,0,cell*N,cell*N);
+  grid(ctx,cell);
+  starts().forEach(([r,c],ci)=>{ if(placed[ci]===0){
+    ctx.strokeStyle=ALL[ci].fill; ctx.lineWidth=3; ctx.strokeRect(c*cell+3,r*cell+3,cell-6,cell-6);} });
+  for(let i=0;i<N*N;i++) if(board[i]>=0) block(ctx,Math.floor(i/N),i%N,cell,ALL[board[i]].fill,1);
   if(!over){
-    ctx.fillStyle=COLORS[cur].fill;
+    ctx.fillStyle=ALL[cur].fill;
     for(const [r,c] of anchors(cur)){ ctx.globalAlpha=.55; ctx.beginPath();
       ctx.arc(c*cell+cell/2,r*cell+cell/2,cell*.15,0,7); ctx.fill(); }
     ctx.globalAlpha=1;
   }
   if(ghost){
-    for(const [dr,dc] of ghost.s) block(ghost.r+dr,ghost.c+dc,COLORS[cur].fill,.62);
+    for(const [dr,dc] of ghost.s) block(ctx,ghost.r+dr,ghost.c+dc,cell,ALL[cur].fill,.62);
     ctx.strokeStyle=ghost.ok?'#13a34a':'#e11d48'; ctx.lineWidth=3;
     for(const [dr,dc] of ghost.s){ const x=(ghost.c+dc)*cell, y=(ghost.r+dr)*cell; ctx.strokeRect(x+1.5,y+1.5,cell-3,cell-3); }
   }
@@ -301,22 +368,24 @@ function fitTray(){
   const t=$('tray');
   for(let m=34;m>=8;m-=2){
     t.innerHTML=[...remaining[cur]].map(pid=>
-      `<div class="pc${pid===sel?' sel':''}" data-p="${pid}">${miniSVG(pid,m,COLORS[cur].fill)}</div>`).join('');
+      `<div class="pc${pid===sel?' sel':''}" data-p="${pid}">${miniSVG(pid,m,ALL[cur].fill)}</div>`).join('');
     if(t.scrollHeight<=t.clientHeight+1) break;
   }
 }
 function render(){
-  const k=COLORS[cur], p=whoPlays(cur);
+  const k=ALL[cur], p=whoPlays(cur);
   $('turnSw').style.background=k.fill;
   $('turnTx').querySelector('b').textContent=`${pname(p)} 차례`;
   $('turnTx').querySelector('span').textContent=`${k.name}${owner(cur)<0?' (공용 색)':''} · 남은 칸 ${remSquares(cur)}`;
-  $('score').innerHTML=COLORS.map((c,ci)=>{
+  $('score').style.gridTemplateColumns=`repeat(${cfg.C>4?Math.ceil(cfg.C/2):4},minmax(0,1fr))`;
+  $('score').innerHTML=ALL.slice(0,cfg.C).map((c,ci)=>{
     const o=owner(ci);
     return `<div class="chip${ci===cur&&!over?' on':''}${passed[ci]?' out':''}"><span class="sw" style="background:${c.fill}"></span>${o>=0?esc(pname(o)):'공용'}<span class="n">${remSquares(ci)}${passed[ci]?' · 끝':''}</span></div>`;
   }).join('');
   $('rot').disabled=$('flip').disabled=$('cancel').disabled=!ghost;
   $('ok').disabled=!(ghost&&ghost.ok);
-  draw(); fitTray();
+  $('undo').disabled=!hist.length;
+  placePanel(); draw(); fitTray();
 }
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 let tt;
@@ -325,23 +394,24 @@ function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('sho
 // ---------- 끝 ----------
 function colorScore(ci){
   const rem=remSquares(ci);
-  if(!adv) return -rem;
+  if(!cfg.adv) return -rem;
   return -rem + (rem===0?15:0) + (rem===0&&lastPid[ci]===0?5:0);
 }
 function finish(){
-  over=true; ghost=null; render(); snd('end');
+  over=true; ghost=null; render(); snd('end'); clearSave();
   const rows=[];
-  for(let p=0;p<nPlayers;p++){
-    const cs=[0,1,2,3].filter(ci=>owner(ci)===p);
+  for(let p=0;p<cfg.P;p++){
+    const cs=[...Array(cfg.C).keys()].filter(ci=>owner(ci)===p);
     rows.push({p, score:cs.reduce((a,ci)=>a+colorScore(ci),0), rem:cs.reduce((a,ci)=>a+remSquares(ci),0), cs});
   }
   rows.sort((a,b)=>b.score-a.score);
   const best=rows[0].score, winners=rows.filter(r=>r.score===best);
   $('endT').textContent = winners.length>1 ? '공동 우승' : `${pname(winners[0].p)} 우승`;
-  $('endS').textContent = adv ? '고급 점수: 남은 칸 하나당 -1, 다 놓으면 +15, 마지막이 1칸 조각이면 +5' : '남은 칸이 가장 적은 사람이 이깁니다';
-  $('res').innerHTML=rows.map(r=>`<div class="${r.score===best?'win':''}"><span>${r.cs.map(ci=>`<span class="sw" style="display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:4px;background:${COLORS[ci].fill}"></span>`).join('')}${esc(pname(r.p))}</span><span>${adv?r.score+'점':'남은 칸 '+r.rem}<small>${adv?'남은 칸 '+r.rem:''}</small></span></div>`).join('')
-    + (nPlayers===3?`<p style="margin:4px 0 0;font-size:14px;opacity:.6">공용 색(초록)은 점수에 넣지 않습니다</p>`:'');
-  setTimeout(()=>$('end').hidden=false,600);
+  $('endS').textContent = cfg.adv ? '고급 점수: 남은 칸 하나당 -1, 다 놓으면 +15, 마지막이 1칸 조각이면 +5' : '남은 칸이 가장 적은 사람이 이깁니다';
+  const shared=[...Array(cfg.C).keys()].filter(ci=>owner(ci)<0).map(ci=>ALL[ci].name);
+  $('res').innerHTML=rows.map(r=>`<div class="${r.score===best?'win':''}"><span>${r.cs.map(ci=>`<span class="sw" style="background:${ALL[ci].fill}"></span>`).join('')}${esc(pname(r.p))}</span><span>${cfg.adv?r.score+'점':'남은 칸 '+r.rem}<small>${cfg.adv?'남은 칸 '+r.rem:''}</small></span></div>`).join('')
+    + (shared.length?`<p class="note">공용 색(${shared.join(', ')})은 점수에 넣지 않습니다</p>`:'');
+  setTimeout(()=>{ if(over) $('end').hidden=false; },600);
 }
 
 // ---------- 효과음 ----------
@@ -392,27 +462,72 @@ $('rot').onclick=()=>turnGhost(1,false);
 $('flip').onclick=()=>turnGhost(0,true);
 $('cancel').onclick=()=>{ ghost=null; sel=-1; render(); };
 $('ok').onclick=place;
+$('undo').onclick=undo;
 
 // ---------- 시작 화면 ----------
 function setupUI(){
-  [...$('cnt').children].forEach(b=>b.classList.toggle('on',+b.dataset.n===nPlayers));
-  const lab=p=>{ const cs=[0,1,2,3].filter(ci=>owner(ci)===p); return cs.map(ci=>`<span class="sw" style="background:${COLORS[ci].fill}"></span>`).join(''); };
-  $('names').innerHTML=Array.from({length:nPlayers},(_,p)=>
-    `<label>${lab(p)}<input data-i="${p}" maxlength="8" placeholder="${p+1}번 이름" value="${esc(names[p])}"></label>`).join('')
-    + (nPlayers===3?`<label><span class="sw" style="background:${COLORS[3].fill}"></span><span style="opacity:.7">초록은 공용 — 셋이 돌아가며 놓음</span></label>`:'');
-  $('adv').textContent='고급 점수: '+(adv?'켬':'끔');
-  $('adv').classList.toggle('on',adv);
+  $('cols').innerHTML=[4,5,6,7,8].map(n=>`<button data-n="${n}" class="${n===cfg.C?'on':''}">${n}색</button>`).join('');
+  if(cfg.P>cfg.C) cfg.P=cfg.C;
+  $('cnt').innerHTML=[2,3,4,5,6,7,8].filter(n=>n<=cfg.C).map(n=>`<button data-n="${n}" class="${n===cfg.P?'on':''}">${n}명</button>`).join('');
+  const sw=p=>[...Array(cfg.C).keys()].filter(ci=>owner(ci)===p).map(ci=>`<span class="sw" style="background:${ALL[ci].fill}"></span>`).join('');
+  $('names').innerHTML=Array.from({length:cfg.P},(_,p)=>
+    `<label>${sw(p)}<input data-i="${p}" maxlength="8" placeholder="${p+1}번 이름" value="${esc(cfg.names[p])}">`+
+    (cfg.table?`<button class="seat" data-s="${p}">${SEATS[cfg.seats[p]].k}</button>`:'')+`</label>`).join('');
+  $('seatHint').textContent = cfg.table ? ' · 오른쪽 버튼 = 앉은 자리 (아이패드를 가로로 눕혀 둔 기준)' : '';
+  const shared=[...Array(cfg.C).keys()].filter(ci=>owner(ci)<0);
+  $('shareNote').innerHTML = shared.length ? `${shared.map(ci=>`<span class="sw" style="background:${ALL[ci].fill}"></span>${ALL[ci].name}`).join(' ')} — 공용 색. 모두가 돌아가며 놓고, 점수에는 넣지 않습니다` : '';
+  $('adv').textContent='고급 점수: '+(cfg.adv?'켬':'끔'); $('adv').classList.toggle('on',cfg.adv);
+  $('tbl').textContent='테이블 모드: '+(cfg.table?'켬':'끔'); $('tbl').classList.toggle('on',cfg.table);
+  $('spBtn').textContent='시작 위치: '+(cfg.starts?'직접 정함':'기본'); $('spBtn').classList.toggle('on',!!cfg.starts);
+  const sv=loadSave(); $('resume').hidden=!(sv&&sv.s);
 }
-$('cnt').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ nPlayers=+b.dataset.n; setupUI(); } });
-$('names').addEventListener('input',e=>{ names[+e.target.dataset.i]=e.target.value.trim(); });
-$('adv').onclick=()=>{ adv=!adv; setupUI(); };
+$('cols').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ cfg.C=+b.dataset.n; cfg.starts=null; setupUI(); } });
+$('cnt').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ cfg.P=+b.dataset.n; setupUI(); } });
+$('names').addEventListener('input',e=>{ if(e.target.dataset.i) cfg.names[+e.target.dataset.i]=e.target.value.trim(); });
+$('names').addEventListener('click',e=>{ const b=e.target.closest('.seat'); if(b){ const p=+b.dataset.s; cfg.seats[p]=(cfg.seats[p]+1)%4; setupUI(); } });
+$('adv').onclick=()=>{ cfg.adv=!cfg.adv; setupUI(); };
+$('tbl').onclick=()=>{ cfg.table=!cfg.table; setupUI(); };
 $('start').onclick=()=>{ snd('tick'); $('setup').hidden=true; newGame(); layout(); };
+$('resume').onclick=()=>{
+  const sv=loadSave(); if(!sv) return;
+  cfg=sv.cfg; restore(sv.s); hist=sv.hist||[]; ghost=null; sel=-1; over=false;
+  $('setup').hidden=true; layout(); render();
+};
 $('again').onclick=()=>{ $('end').hidden=true; newGame(); layout(); };
-$('home').onclick=()=>{ $('end').hidden=true; $('setup').hidden=false; };
+$('home').onclick=()=>{ $('end').hidden=true; $('setup').hidden=false; setupUI(); };
+
+// ---------- 시작 위치 정하기 ----------
+const spCv=$('spCv'); let spCtx, spCell, spSel=0, spTmp;
+function spOpen(){
+  spTmp=starts().map(a=>a.slice()); spSel=0;
+  spCell=Math.floor(Math.min(innerHeight*.8, innerWidth-380)/N);
+  spCtx=sizeCanvas(spCv, spCell*N); $('spOv').hidden=false; spDraw();
+}
+function spDraw(){
+  grid(spCtx,spCell);
+  spTmp.forEach(([r,c],ci)=>block(spCtx,r,c,spCell,ALL[ci].fill,1));
+  const [r,c]=spTmp[spSel]; spCtx.strokeStyle='#111'; spCtx.lineWidth=3; spCtx.strokeRect(c*spCell+1.5,r*spCell+1.5,spCell-3,spCell-3);
+  $('spList').innerHTML=spTmp.map((_,ci)=>`<button data-c="${ci}" class="${ci===spSel?'on':''}"><span class="sw" style="background:${ALL[ci].fill}"></span>${ALL[ci].name} · ${ci+1}번째 순서</button>`).join('');
+}
+$('spList').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ spSel=+b.dataset.c; spDraw(); } });
+spCv.addEventListener('pointerup',e=>{
+  const b=spCv.getBoundingClientRect(), r=Math.floor((e.clientY-b.top)/spCell), c=Math.floor((e.clientX-b.left)/spCell);
+  if(r<0||c<0||r>=N||c>=N) return;
+  if(spTmp.some(([rr,cc],ci)=>ci!==spSel&&rr===r&&cc===c)){ return; } // 다른 색과 같은 칸은 안 됨
+  spTmp[spSel]=[r,c]; spSel=(spSel+1)%spTmp.length; snd('tick'); spDraw();
+});
+$('spReset').onclick=()=>{ spTmp=defaultStarts(cfg.C); spDraw(); };
+$('spDone').onclick=()=>{
+  const d=defaultStarts(cfg.C);
+  cfg.starts = spTmp.every(([r,c],i)=>r===d[i][0]&&c===d[i][1]) ? null : spTmp;
+  $('spOv').hidden=true; setupUI();
+};
+$('spBtn').onclick=spOpen;
 
 addEventListener('resize',layout);
 setupUI(); layout();
-window.__g={get s(){return {board,remaining,placed,passed,cur,ghost,over}}, findMove, setGhost, place, render, legal, pick, newGame};
+window.__g={get s(){return {board,remaining,placed,passed,cur,ghost,over,hist}}, get cfg(){return cfg}, set cfg(v){cfg=v},
+  findMove, setGhost, place, undo, render, legal, pick, newGame, layout, setupUI, owner};
 }
 </script>
 </body>
